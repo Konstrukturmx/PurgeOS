@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g., v3.0.0)"
+        description: "Release tag (e.g., v2.0)"
         required: true
         type: string
 
@@ -31,8 +31,34 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Make gradlew executable
-        run: chmod +x gradlew
+      - name: Prepare Android SDK licenses & gradlew
+        run: |
+          chmod +x gradlew
+          if [ -n "${ANDROID_HOME:-}" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          elif [ -n "${ANDROID_SDK_ROOT:-}" ] && [ -x "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          fi
+
+      - name: Ensure debug.keystore is available for debugConfig signing
+        run: |
+          if [ ! -f debug.keystore ]; then
+            if [ -f debug.keystore.base64 ]; then
+              tr -d '[:space:]' < debug.keystore.base64 | base64 -d > debug.keystore
+              echo "Restored debug.keystore from debug.keystore.base64."
+            else
+              keytool -genkeypair -v \
+                -keystore debug.keystore \
+                -storepass android \
+                -alias androiddebugkey \
+                -keypass android \
+                -keyalg RSA \
+                -keysize 2048 \
+                -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US"
+              echo "Generated fallback debug.keystore."
+            fi
+          fi
 
       - name: Resolve release tag
         id: meta
@@ -49,13 +75,13 @@ jobs:
           echo "tag=$SAFE_TAG" >> "$GITHUB_OUTPUT"
 
       - name: Run unit & Robolectric tests
-        run: ./gradlew :app:testDebugUnitTest
+        run: ./gradlew :app:testDebugUnitTest --no-daemon
 
       - name: Build debug APK
         env:
           TAG: ${{ steps.meta.outputs.tag }}
         run: |
-          ./gradlew :app:assembleDebug
+          ./gradlew :app:assembleDebug --no-daemon
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk "dist/PurgeOS-${TAG}-debug.apk"
 
@@ -68,8 +94,8 @@ jobs:
         run: |
           if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
             export KEYSTORE_PATH="$RUNNER_TEMP/upload-key.jks"
-            printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
-            ./gradlew :app:assembleRelease
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$KEYSTORE_PATH"
+            ./gradlew :app:assembleRelease --no-daemon
             cp app/build/outputs/apk/release/app-release.apk "dist/PurgeOS-${TAG}-release.apk"
           else
             echo "Release signing secrets not set — publishing debug APK only."
@@ -88,9 +114,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.meta.outputs.tag }}
+          COMMIT_SHA: ${{ github.sha }}
         run: |
+          set -euo pipefail
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/* --clobber
           else
-            gh release create "$TAG" dist/* --title "PurgeOS $TAG" --generate-notes
+            gh release create "$TAG" dist/* --target "$COMMIT_SHA" --title "PurgeOS $TAG" --generate-notes
           fi
