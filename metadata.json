@@ -1,0 +1,6 @@
+{
+  "name": "PurgeOS",
+  "description": "Open-source (MIT) universal Android debloater for phones, tablets, TV, Wear OS, Auto, and Fire OS with composite slowdown scoring, live UAD-ng catalog sync, 9-method fallback cascade, Magisk/KernelSU module & DNS blocklist exports, snapshot diffs, and disabled-state backup/restore.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,28 @@
+# PurgeOS F-Droid Metadata Reference
+Categories:
+  - System
+  - Security
+License: MIT
+AuthorName: Konstrukturmx
+WebSite: https://github.com/Konstrukturmx
+SourceCode: https://github.com/Konstrukturmx/PurgeOS
+IssueTracker: https://github.com/Konstrukturmx/PurgeOS/issues
+Changelog: https://github.com/Konstrukturmx/PurgeOS/blob/main/CHANGELOG.md
+
+AutoName: PurgeOS
+
+RepoType: git
+Repo: https://github.com/Konstrukturmx/PurgeOS.git
+
+Builds:
+  - versionName: '1.0'
+    versionCode: 1
+    commit: main
+    subdir: app
+    gradle:
+      - yes
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: '1.0'
+CurrentVersionCode: 1

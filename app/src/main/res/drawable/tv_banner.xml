@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <!-- Obsidian dark backdrop -->
+    <path
+        android:fillColor="#0B0F14"
+        android:pathData="M0,0h320v180h-320z" />
+    <!-- Subtle diagnostic grid bars -->
+    <path
+        android:fillColor="#111A24"
+        android:pathData="M0,36h320v1h-320zM0,72h320v1h-320zM0,108h320v1h-320zM0,144h320v1h-320z" />
+    <path
+        android:fillColor="#111A24"
+        android:pathData="M64,0h1v180h-1zM128,0h1v180h-1zM192,0h1v180h-1zM256,0h1v180h-1z" />
+    <!-- Electric teal corner accent -->
+    <path
+        android:fillColor="#00D4AA"
+        android:pathData="M0,0h6v180h-6z" />
+    <path
+        android:fillColor="#083830"
+        android:pathData="M24,42h96v96h-96z" />
+    <!-- Shield emblem -->
+    <path
+        android:fillColor="#00D4AA"
+        android:pathData="M72,56 L104,68 L104,96 C104,114 90,126 72,132 C54,126 40,114 40,96 L40,68 Z" />
+    <path
+        android:fillColor="#0B0F14"
+        android:pathData="M72,66 L94,74 L94,95 C94,108 84,117 72,122 C60,117 50,108 50,95 L50,74 Z" />
+    <!-- Lightning purge mark -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M74,74 L60,97 L72,97 L69,114 L84,91 L72,91 Z" />
+    <!-- Clean horizontal typographic indicator bars representing PurgeOS -->
+    <path
+        android:fillColor="#EBF2F7"
+        android:pathData="M142,66h118v12h-118z" />
+    <path
+        android:fillColor="#00D4AA"
+        android:pathData="M142,88h76v8h-76z" />
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M142,106h96v6h-96z" />
+    <path
+        android:fillColor="#6B859E"
+        android:pathData="M142,120h54v5h-54z" />
+</vector>

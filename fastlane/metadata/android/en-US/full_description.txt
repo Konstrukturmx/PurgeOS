@@ -1,0 +1,12 @@
+PurgeOS is a fully open-source (MIT), zero-telemetry Android debloater and package inspector built for transparency and safety.
+
+Features:
+• Live UAD-ng JSON catalog sync (HTTPS or offline file import) with dependency & needed-by graphs.
+• Per-app Battery, Wake-Lock & Tracker Risk Scoring (0–100) inspecting manifest signals and 45+ known ad/analytics SDK signatures.
+• Multi-method execution engine: On-Device Guided Removal, USB/Wireless ADB, Shizuku (rish), and Root (su -c) scripts.
+• Interactive Wireless ADB setup & pairing helper with live local Wi-Fi IPv4 readout.
+• Rich ROM snapshots with before-and-after package diff comparison (Removed, Disabled, Re-enabled, Added).
+• Full backup & restore of disabled app states via portable JSON archives using Android's zero-permission document picker.
+• Complete rollback audit log and critical-system safety lock.
+
+Source code and MIT license: https://github.com/Konstrukturmx

@@ -1,0 +1,7 @@
+• Open-source MIT release attributed to https://github.com/Konstrukturmx
+• Live UAD-ng JSON catalog sync & offline import with dependency trees
+• Battery, Wake-Lock & Tracker Risk Scoring (0–100)
+• Multi-method scripts for Guided, USB/Wireless ADB, Shizuku (rish), and Root (su)
+• Wireless ADB pairing helper with live local Wi-Fi IPv4 detection
+• Custom ROM snapshots with pairwise before/after diff comparison
+• Full disabled-state backup & restore with audit report export

@@ -1,0 +1,48 @@
+<resources>
+    <string name="app_name">PurgeOS</string>
+
+    <!-- Navigation Destinations -->
+    <string name="nav_overview">Overview</string>
+    <string name="nav_packages">Packages</string>
+    <string name="nav_studio">Studio</string>
+    <string name="nav_history">History</string>
+
+    <!-- Common Actions -->
+    <string name="action_rescan">Rescan device</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_share">Share</string>
+    <string name="action_export">Export</string>
+    <string name="action_import">Import</string>
+    <string name="action_uninstall">Uninstall</string>
+    <string name="action_app_info">App Info</string>
+    <string name="action_launch">Launch</string>
+    <string name="action_close">Close</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_save">Save</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_apply">Apply</string>
+    <string name="action_back">Navigate back</string>
+
+    <!-- Overview Screen -->
+    <string name="overview_title">PurgeOS Telemetry</string>
+    <string name="overview_health_score">Cleanliness Score</string>
+    <string name="overview_scan_bloat">Queue Safe Bloat</string>
+    <string name="overview_take_snapshot">Save Snapshot</string>
+    <string name="overview_usage_access_title">Unlock Dormancy Analysis</string>
+    <string name="overview_usage_access_desc">Grant Usage Access to spot bloatware you have not opened in 30+ days.</string>
+    <string name="overview_usage_access_cta">Grant Access</string>
+
+    <!-- Packages Screen -->
+    <string name="packages_search_placeholder">Search apps, packages, or categories…</string>
+    <string name="packages_empty_title">No matching packages</string>
+    <string name="packages_empty_desc">Adjust your filters or search query to inspect other installed packages.</string>
+
+    <!-- Studio Screen -->
+    <string name="studio_title">Presets &amp; ADB Studio</string>
+    <string name="studio_subtitle">Curated profiles, rollback scripts &amp; portable JSON exports</string>
+
+    <!-- History & Settings Screen -->
+    <string name="history_title">Audit Log &amp; Safety</string>
+    <string name="history_empty_title">Clean Slate</string>
+    <string name="history_empty_desc">Every uninstall, disable action, snapshot, and exported ADB script is tracked here with instant rollback helpers.</string>
+</resources>

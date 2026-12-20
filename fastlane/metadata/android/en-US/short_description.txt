@@ -1,0 +1,1 @@
+Open-source Android debloater with UAD-ng sync, risk scoring & ADB studio.
