@@ -187,7 +187,11 @@ data class DevicePackage(
     val intel: BloatIntel,
     val risk: RiskAssessment,
     val slowdown: SlowdownAssessment = SlowdownAssessment(),
-    val standbyBucket: Int? = null
+    val standbyBucket: Int? = null,
+    val serviceCount: Int = 0,
+    val receiverCount: Int = 0,
+    val exportedServiceCount: Int = 0,
+    val backgroundServiceHints: List<String> = emptyList()
 ) {
     val canDirectUninstall: Boolean
         get() = !isSystemApp || isUpdatedSystemApp
@@ -452,7 +456,9 @@ data class UserPreferences(
     val themeMode: AppThemeMode = AppThemeMode.DARK,
     val lastUadSyncTimeMs: Long = 0L,
     val uadRuleCount: Int = 0,
-    val targetFormFactorOverride: DeviceFormFactor? = null
+    val targetFormFactorOverride: DeviceFormFactor? = null,
+    val ignoredAdvisorPackages: Set<String> = emptySet(),
+    val autoSnapshotBeforeWorkflow: Boolean = true
 )
 
 data class GuidedQueueItem(

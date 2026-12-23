@@ -38,6 +38,11 @@ class DebloatRepository(
 
     fun hasUsageStatsPermission(): Boolean = scanner.hasUsageStatsPermission()
 
+    suspend fun probeDeviceHealth(): com.example.domain.model.DeviceHealthSnapshot =
+        withContext(Dispatchers.IO) {
+            scanner.probeHealthSnapshot()
+        }
+
     suspend fun scanDevicePackages(targetFormFactor: DeviceFormFactor? = null): List<DevicePackage> {
         val syncedMap = dao.getAllUadEntries().associateBy { it.packageName }
         return scanner.scanInstalledPackages(
@@ -169,4 +174,12 @@ class DebloatRepository(
     suspend fun setThemeMode(mode: AppThemeMode) = prefsRepo.setThemeMode(mode)
     suspend fun setTargetFormFactorOverride(formFactor: DeviceFormFactor?) =
         prefsRepo.setTargetFormFactorOverride(formFactor)
+    suspend fun addIgnoredAdvisorPackage(packageName: String) =
+        prefsRepo.addIgnoredAdvisorPackage(packageName)
+    suspend fun removeIgnoredAdvisorPackage(packageName: String) =
+        prefsRepo.removeIgnoredAdvisorPackage(packageName)
+    suspend fun clearIgnoredAdvisorPackages() =
+        prefsRepo.clearIgnoredAdvisorPackages()
+    suspend fun setAutoSnapshotBeforeWorkflow(enabled: Boolean) =
+        prefsRepo.setAutoSnapshotBeforeWorkflow(enabled)
 }

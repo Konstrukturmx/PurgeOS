@@ -17,10 +17,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.HealthAndSafety
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.HealthAndSafety
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.HorizontalDivider
@@ -58,11 +60,13 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.data.script.AdbScriptGenerator
+import com.example.domain.model.AdbScriptFormat
 import com.example.domain.model.CapabilityReport
 import com.example.domain.model.DeviceFormFactor
 import com.example.domain.model.DevicePackage
 import com.example.domain.model.DnsExportFormat
 import com.example.domain.model.ExecutionMethod
+import com.example.ui.components.AutomationBundleDialog
 import com.example.ui.components.FallbackCascadeDialog
 import com.example.ui.components.GuidedRemovalDialog
 import com.example.ui.components.SavePresetDialog
@@ -71,6 +75,7 @@ import com.example.ui.components.SnapshotComparePickerDialog
 import com.example.ui.components.SnapshotDiffDialog
 import com.example.ui.components.StateRestoreDialog
 import com.example.ui.screens.AboutLicenseScreen
+import com.example.ui.screens.AdvisorScreen
 import com.example.ui.screens.HistorySettingsScreen
 import com.example.ui.screens.OverviewScreen
 import com.example.ui.screens.PackageDetailScreen
@@ -85,6 +90,7 @@ private const val PKG_SHIZUKU = "moe.shizuku.privileged.api"
 private const val PKG_CANTA = "io.github.samolego.canta"
 
 const val ROUTE_OVERVIEW = "overview"
+const val ROUTE_ADVISOR = "advisor"
 const val ROUTE_PACKAGES = "packages"
 const val ROUTE_STUDIO = "studio"
 const val ROUTE_HISTORY = "history"
@@ -100,7 +106,8 @@ private data class NavDestination(
 
 private val TopLevelDestinations = listOf(
     NavDestination(ROUTE_OVERVIEW, "Overview", Icons.Filled.Dashboard, Icons.Outlined.Dashboard),
-    NavDestination(ROUTE_PACKAGES, "Packages", Icons.Filled.Apps, Icons.Outlined.Apps),
+    NavDestination(ROUTE_ADVISOR, "Advisor", Icons.Filled.HealthAndSafety, Icons.Outlined.HealthAndSafety),
+    NavDestination(ROUTE_PACKAGES, "Apps", Icons.Filled.Apps, Icons.Outlined.Apps),
     NavDestination(ROUTE_STUDIO, "Studio", Icons.Filled.Terminal, Icons.Outlined.Terminal),
     NavDestination(ROUTE_HISTORY, "History", Icons.Filled.History, Icons.Outlined.History)
 )
@@ -129,10 +136,14 @@ fun PurgeOSApp(viewModel: DebloatViewModel) {
     val restorePlan by viewModel.restorePlan.collectAsStateWithLifecycle()
     val methodAttempts by viewModel.methodAttempts.collectAsStateWithLifecycle()
     val activeFallbackPackage by viewModel.activeFallbackPackage.collectAsStateWithLifecycle()
+    val advisorReport by viewModel.advisorReport.collectAsStateWithLifecycle()
 
     var showSavePresetDialog by remember { mutableStateOf(false) }
     var showSaveSnapshotDialog by remember { mutableStateOf(false) }
     var showSnapshotComparePicker by remember { mutableStateOf(false) }
+    var showAutomationBundleDialog by remember { mutableStateOf(false) }
+    var bundleMethod by remember { mutableStateOf(ExecutionMethod.ADB) }
+    var bundleFormat by remember { mutableStateOf(AdbScriptFormat.BASH_SH) }
     var pendingExportPayload by remember { mutableStateOf<Pair<String, String>?>(null) }
     var pendingZipBytes by remember { mutableStateOf<Pair<String, ByteArray>?>(null) }
     var splitDetailPackageName by remember { mutableStateOf<String?>(null) }
@@ -421,7 +432,45 @@ fun PurgeOSApp(viewModel: DebloatViewModel) {
                                 viewModel.clearAllFilters()
                                 viewModel.selectTierFilter(tier)
                                 navigateTopLevel(ROUTE_PACKAGES)
+                            },
+                            advisorReport = advisorReport,
+                            onOpenAdvisor = {
+                                navigateTopLevel(ROUTE_ADVISOR)
                             }
+                        )
+                    }
+
+                    composable(ROUTE_ADVISOR) {
+                        AdvisorScreen(
+                            report = advisorReport,
+                            autoSnapshotEnabled = preferences.autoSnapshotBeforeWorkflow,
+                            loadIcon = { viewModel.loadIcon(it) },
+                            onRescanHealth = { viewModel.rescanDevice(silent = false) },
+                            onToggleAutoSnapshot = viewModel::setAutoSnapshotBeforeWorkflow,
+                            onOpenAutomationBundle = {
+                                bundleMethod = when (preferences.defaultExecutionMethod) {
+                                    ExecutionMethod.ROOT, ExecutionMethod.SHIZUKU -> preferences.defaultExecutionMethod
+                                    else -> ExecutionMethod.ADB
+                                }
+                                showAutomationBundleDialog = true
+                            },
+                            onRunPlaybookQueue = viewModel::runPlaybookGuidedQueue,
+                            onLoadPlaybookInStudio = { playbook ->
+                                viewModel.loadPlaybookIntoStudio(playbook)
+                                navigateTopLevel(ROUTE_STUDIO)
+                            },
+                            onUninstall = ::triggerUninstall,
+                            onOpenSettings = ::triggerOpenSettings,
+                            onCopyCommand = { label, cmd ->
+                                DeviceIntents.copyToClipboard(context, label, cmd)
+                                viewModel.emitMessage("Copied $label.")
+                            },
+                            onOpenFallbackCascade = viewModel::openFallbackCascade,
+                            onInspectPackage = { pkg ->
+                                navController.navigate("package_detail/${Uri.encode(pkg.packageName)}")
+                            },
+                            onIgnorePackage = viewModel::ignoreAdvisorPackage,
+                            onResetIgnored = viewModel::resetIgnoredAdvisorPackages
                         )
                     }
 
@@ -687,6 +736,14 @@ fun PurgeOSApp(viewModel: DebloatViewModel) {
                                 val undo = viewModel.buildPairedRollbackScript()
                                 DeviceIntents.copyToClipboard(context, "PurgeOS Undo Script", undo)
                                 viewModel.emitMessage("Copied paired Undo/Rollback script.")
+                            },
+                            onOpenAutomationBundle = {
+                                bundleMethod = when (studioState.method) {
+                                    ExecutionMethod.ROOT, ExecutionMethod.SHIZUKU -> studioState.method
+                                    else -> ExecutionMethod.ADB
+                                }
+                                bundleFormat = studioState.format
+                                showAutomationBundleDialog = true
                             }
                         )
                     }
@@ -777,7 +834,8 @@ fun PurgeOSApp(viewModel: DebloatViewModel) {
             },
             onSkip = viewModel::markQueueItemSkipped,
             onRefreshStatus = { viewModel.rescanDevice(silent = true) },
-            onDismiss = viewModel::dismissGuidedQueue
+            onDismiss = viewModel::dismissGuidedQueue,
+            onMarkDone = { pkgName -> viewModel.markQueueItemCompleted(pkgName) }
         )
     }
 
@@ -873,6 +931,31 @@ fun PurgeOSApp(viewModel: DebloatViewModel) {
             snapshots = snapshots,
             onCompare = { base, target -> viewModel.compareTwoSnapshots(base, target) },
             onDismiss = { showSnapshotComparePicker = false }
+        )
+    }
+
+    if (showAutomationBundleDialog) {
+        val bundle = remember(advisorReport, bundleMethod, bundleFormat) {
+            viewModel.buildAutomationBundle(format = bundleFormat, method = bundleMethod)
+        }
+        AutomationBundleDialog(
+            bundle = bundle,
+            selectedMethod = bundleMethod,
+            selectedFormat = bundleFormat,
+            onMethodChange = { bundleMethod = it },
+            onFormatChange = { bundleFormat = it },
+            onCopyScript = { label, script ->
+                DeviceIntents.copyToClipboard(context, label, script)
+                viewModel.emitMessage("Copied $label (${bundle.totalTargets} actions).")
+            },
+            onShareScript = { title, script ->
+                DeviceIntents.shareText(context, title, script)
+            },
+            onExportScript = { fileName, script ->
+                pendingExportPayload = fileName to script
+                exportDocumentLauncher.launch(fileName)
+            },
+            onDismiss = { showAutomationBundleDialog = false }
         )
     }
 }

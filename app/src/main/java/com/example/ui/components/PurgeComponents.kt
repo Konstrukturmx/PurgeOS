@@ -284,7 +284,8 @@ fun GuidedRemovalDialog(
     onCopyAdb: (DevicePackage) -> Unit,
     onSkip: (String) -> Unit,
     onRefreshStatus: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onMarkDone: ((String) -> Unit)? = null
 ) {
     val completedCount = queue.count { it.completed || it.skipped }
     val progress = if (queue.isEmpty()) 0f else completedCount.toFloat() / queue.size.toFloat()
@@ -462,6 +463,19 @@ fun GuidedRemovalDialog(
                                                 contentDescription = "Copy ADB command",
                                                 modifier = Modifier.size(20.dp)
                                             )
+                                        }
+                                        if (onMarkDone != null) {
+                                            IconButton(
+                                                onClick = { onMarkDone(pkg.packageName) },
+                                                modifier = Modifier.testTag("queue_done_${pkg.packageName}")
+                                            ) {
+                                                Icon(
+                                                    Icons.Default.CheckCircle,
+                                                    contentDescription = "Mark done",
+                                                    tint = purgeColors.safe,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
                                         }
                                         IconButton(
                                             onClick = { onSkip(pkg.packageName) },

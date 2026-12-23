@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.domain.model.AdbScriptMode
 import com.example.domain.model.AppThemeMode
@@ -32,6 +33,8 @@ class UserPreferencesRepository(private val context: Context) {
         val LAST_UAD_SYNC_MS = longPreferencesKey("last_uad_sync_ms")
         val UAD_RULE_COUNT = intPreferencesKey("uad_rule_count")
         val TARGET_FORM_FACTOR = stringPreferencesKey("target_form_factor_override")
+        val IGNORED_ADVISOR_PACKAGES = stringSetPreferencesKey("ignored_advisor_packages")
+        val AUTO_SNAPSHOT_WORKFLOW = booleanPreferencesKey("auto_snapshot_before_workflow")
     }
 
     val preferencesFlow: Flow<UserPreferences> = context.purgeDataStore.data.map { prefs ->
@@ -59,7 +62,9 @@ class UserPreferencesRepository(private val context: Context) {
             themeMode = themeMode,
             lastUadSyncTimeMs = prefs[Keys.LAST_UAD_SYNC_MS] ?: 0L,
             uadRuleCount = prefs[Keys.UAD_RULE_COUNT] ?: 0,
-            targetFormFactorOverride = formFactorOverride
+            targetFormFactorOverride = formFactorOverride,
+            ignoredAdvisorPackages = prefs[Keys.IGNORED_ADVISOR_PACKAGES] ?: emptySet(),
+            autoSnapshotBeforeWorkflow = prefs[Keys.AUTO_SNAPSHOT_WORKFLOW] ?: true
         )
     }
 
@@ -98,5 +103,29 @@ class UserPreferencesRepository(private val context: Context) {
                 prefs[Keys.TARGET_FORM_FACTOR] = formFactor.name
             }
         }
+    }
+
+    suspend fun addIgnoredAdvisorPackage(packageName: String) {
+        context.purgeDataStore.edit { prefs ->
+            val current = prefs[Keys.IGNORED_ADVISOR_PACKAGES] ?: emptySet()
+            prefs[Keys.IGNORED_ADVISOR_PACKAGES] = current + packageName
+        }
+    }
+
+    suspend fun removeIgnoredAdvisorPackage(packageName: String) {
+        context.purgeDataStore.edit { prefs ->
+            val current = prefs[Keys.IGNORED_ADVISOR_PACKAGES] ?: emptySet()
+            prefs[Keys.IGNORED_ADVISOR_PACKAGES] = current - packageName
+        }
+    }
+
+    suspend fun clearIgnoredAdvisorPackages() {
+        context.purgeDataStore.edit { prefs ->
+            prefs.remove(Keys.IGNORED_ADVISOR_PACKAGES)
+        }
+    }
+
+    suspend fun setAutoSnapshotBeforeWorkflow(enabled: Boolean) {
+        context.purgeDataStore.edit { it[Keys.AUTO_SNAPSHOT_WORKFLOW] = enabled }
     }
 }

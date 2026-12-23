@@ -100,6 +100,9 @@ class DevicePackageScanner(private val context: Context) {
     fun probeCapabilities(): CapabilityReport =
         DeviceCapabilityProber.probe(context, hasUsageStatsPermission()).also { lastCapabilities = it }
 
+    fun probeHealthSnapshot(): com.example.domain.model.DeviceHealthSnapshot =
+        DeviceHealthProber.probe(context)
+
     suspend fun scanInstalledPackages(
         syncedUadOverrides: Map<String, UadCatalogEntryEntity> = emptyMap(),
         targetFormFactor: DeviceFormFactor? = null
@@ -167,9 +170,17 @@ class DevicePackageScanner(private val context: Context) {
                 short in dangerousPermissionKeywords
             }
 
+            val serviceInfos = pkgInfo.services.orEmpty()
+            val receiverInfos = pkgInfo.receivers.orEmpty()
+            val serviceNames = serviceInfos.map { it.name }
+            val exportedServices = serviceInfos.count { it.exported }
+            val serviceHints = SmartHealthAdvisorEngine.extractBackgroundServiceHints(
+                pkgInfo.packageName,
+                serviceNames
+            )
             val componentNames = buildList {
-                pkgInfo.services?.forEach { add(it.name) }
-                pkgInfo.receivers?.forEach { add(it.name) }
+                addAll(serviceNames)
+                receiverInfos.forEach { add(it.name) }
             }
 
             val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -252,7 +263,11 @@ class DevicePackageScanner(private val context: Context) {
                 intel = intel,
                 risk = risk,
                 slowdown = slowdown,
-                standbyBucket = standbyBucket
+                standbyBucket = standbyBucket,
+                serviceCount = serviceInfos.size,
+                receiverCount = receiverInfos.size,
+                exportedServiceCount = exportedServices,
+                backgroundServiceHints = serviceHints
             )
         }.sortedWith(
             compareByDescending<DevicePackage> { it.isEnabled && it.intel.safetyTier != SafetyTier.UNSAFE }

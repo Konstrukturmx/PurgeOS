@@ -14,6 +14,7 @@ import com.example.data.local.PurgeDatabase
 import com.example.data.preferences.UserPreferencesRepository
 import com.example.data.repository.DebloatRepository
 import com.example.data.scanner.DevicePackageScanner
+import com.example.data.scanner.SmartHealthAdvisorEngine
 import com.example.data.script.AdbScriptGenerator
 import com.example.data.script.DnsBlocklistExporter
 import com.example.data.script.FallbackCascadeEngine
@@ -21,7 +22,11 @@ import com.example.data.script.SystemlessModuleBuilder
 import com.example.domain.model.AdbScriptFormat
 import com.example.domain.model.AdbScriptMode
 import com.example.domain.model.AppThemeMode
+import com.example.domain.model.AutomationBundle
+import com.example.domain.model.AutomationPlaybook
 import com.example.domain.model.DeviceFormFactor
+import com.example.domain.model.DeviceHealthReport
+import com.example.domain.model.DeviceHealthSnapshot
 import com.example.domain.model.DevicePackage
 import com.example.domain.model.DeviceTelemetrySummary
 import com.example.domain.model.DnsExportFormat
@@ -39,6 +44,7 @@ import com.example.domain.model.SnapshotDiffResult
 import com.example.domain.model.SnapshotPackageEntry
 import com.example.domain.model.StateRestorePlan
 import com.example.domain.model.UserPreferences
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -47,6 +53,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -133,6 +140,9 @@ class DebloatViewModel(application: Application) : AndroidViewModel(application)
     private val _activeFallbackPackage = MutableStateFlow<DevicePackage?>(null)
     val activeFallbackPackage: StateFlow<DevicePackage?> = _activeFallbackPackage.asStateFlow()
 
+    private val _healthSnapshot = MutableStateFlow(DeviceHealthSnapshot())
+    val healthSnapshot: StateFlow<DeviceHealthSnapshot> = _healthSnapshot.asStateFlow()
+
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
@@ -164,6 +174,25 @@ class DebloatViewModel(application: Application) : AndroidViewModel(application)
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = emptyList()
+    )
+
+    val advisorReport: StateFlow<DeviceHealthReport> = combine(
+        _scanState,
+        _healthSnapshot,
+        preferences
+    ) { scan, health, prefs ->
+        val ready = scan as? ScanUiState.Ready ?: return@combine DeviceHealthReport(healthSnapshot = health)
+        SmartHealthAdvisorEngine.analyze(
+            packages = ready.packages,
+            healthSnapshot = health,
+            capabilities = ready.telemetry.capabilityReport,
+            ignoredPackages = prefs.ignoredAdvisorPackages,
+            preferredMethod = prefs.defaultExecutionMethod
+        )
+    }.flowOn(Dispatchers.Default).stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = DeviceHealthReport()
     )
 
     val filteredPackages: StateFlow<List<DevicePackage>> = combine(
@@ -376,7 +405,9 @@ class DebloatViewModel(application: Application) : AndroidViewModel(application)
                 val targetOverride = preferences.value.targetFormFactorOverride
                 val packages = repository.scanDevicePackages(targetFormFactor = targetOverride)
                 val telemetry = repository.buildTelemetry(packages)
+                val health = repository.probeDeviceHealth()
                 val hasUsage = repository.hasUsageStatsPermission()
+                _healthSnapshot.value = health
                 _scanState.value = ScanUiState.Ready(
                     packages = packages,
                     telemetry = telemetry,
@@ -618,6 +649,12 @@ class DebloatViewModel(application: Application) : AndroidViewModel(application)
     fun markQueueItemSkipped(packageName: String) {
         _guidedQueue.update { list ->
             list.map { if (it.pkg.packageName == packageName) it.copy(skipped = true) else it }
+        }
+    }
+
+    fun markQueueItemCompleted(packageName: String, note: String = "Marked done") {
+        _guidedQueue.update { list ->
+            list.map { if (it.pkg.packageName == packageName) it.copy(completed = true, actionNote = note) else it }
         }
     }
 
@@ -1005,6 +1042,80 @@ class DebloatViewModel(application: Application) : AndroidViewModel(application)
             profileName = "UNDO — ${state.profileTitle}",
             method = state.method
         )
+    }
+
+    fun runPlaybookGuidedQueue(playbook: AutomationPlaybook) {
+        val ready = _scanState.value as? ScanUiState.Ready ?: return
+        val targets = playbook.targetPackageNames.toSet()
+        val items = ready.packages
+            .filter { it.packageName in targets && it.isEnabled }
+            .sortedBy { it.intel.safetyTier.riskRank }
+            .map { GuidedQueueItem(pkg = it) }
+        if (items.isEmpty()) {
+            emitMessage("No active targets remain for ${playbook.title}.")
+            return
+        }
+        maybeAutoSnapshot("Pre-${playbook.kind.shortBadge}")
+        _guidedQueue.value = items
+        emitMessage("Started ${playbook.title} (${items.size} apps).")
+    }
+
+    fun loadPlaybookIntoStudio(playbook: AutomationPlaybook) {
+        if (playbook.targetPackageNames.isEmpty()) {
+            emitMessage("No targets found for ${playbook.title}.")
+            return
+        }
+        maybeAutoSnapshot("Pre-${playbook.kind.shortBadge}")
+        loadPackagesIntoStudio(
+            title = playbook.title,
+            packageNames = playbook.targetPackageNames,
+            mode = playbook.mode,
+            method = playbook.method
+        )
+        emitMessage("Loaded ${playbook.title} (${playbook.targetPackageNames.size} targets) into Studio.")
+    }
+
+    private fun maybeAutoSnapshot(reason: String) {
+        if (!preferences.value.autoSnapshotBeforeWorkflow) return
+        val ready = _scanState.value as? ScanUiState.Ready ?: return
+        val lastSnap = snapshots.value.firstOrNull()
+        val thirtyMinutesAgo = System.currentTimeMillis() - 30L * 60_000L
+        if (lastSnap != null && lastSnap.timestamp > thirtyMinutesAgo) return
+        val stamp = SimpleDateFormat("MMM d, HH:mm", Locale.US).format(Date())
+        viewModelScope.launch {
+            repository.saveSnapshot("Auto $reason • $stamp", ready.telemetry, ready.packages)
+        }
+    }
+
+    fun buildAutomationBundle(
+        format: AdbScriptFormat = _studioState.value.format,
+        method: ExecutionMethod = _studioState.value.method
+    ): AutomationBundle {
+        return SmartHealthAdvisorEngine.buildAutomationBundle(
+            report = advisorReport.value,
+            format = format,
+            method = method
+        )
+    }
+
+    fun ignoreAdvisorPackage(pkg: DevicePackage) {
+        viewModelScope.launch {
+            repository.addIgnoredAdvisorPackage(pkg.packageName)
+            emitMessage("Kept ${pkg.appName} — hidden from Advisor suggestions.")
+        }
+    }
+
+    fun resetIgnoredAdvisorPackages() {
+        viewModelScope.launch {
+            repository.clearIgnoredAdvisorPackages()
+            emitMessage("Restored all kept apps back into Advisor analysis.")
+        }
+    }
+
+    fun setAutoSnapshotBeforeWorkflow(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setAutoSnapshotBeforeWorkflow(enabled)
+        }
     }
 
     fun emitMessage(text: String) {

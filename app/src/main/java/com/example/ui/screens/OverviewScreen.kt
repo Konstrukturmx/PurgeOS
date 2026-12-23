@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.DeveloperBoard
 import androidx.compose.material.icons.filled.DevicesOther
 import androidx.compose.material.icons.filled.FileUpload
+import androidx.compose.material.icons.filled.HealthAndSafety
 import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Insights
@@ -69,6 +70,7 @@ import com.example.R
 import com.example.data.local.DeviceSnapshotEntity
 import com.example.domain.model.CapabilityReport
 import com.example.domain.model.DeviceFormFactor
+import com.example.domain.model.DeviceHealthReport
 import com.example.domain.model.DeviceTelemetrySummary
 import com.example.domain.model.PartitionType
 import com.example.domain.model.SafetyTier
@@ -104,6 +106,8 @@ fun OverviewScreen(
     onCompareSnapshot: (DeviceSnapshotEntity) -> Unit,
     onRequestUsageAccess: () -> Unit,
     onOpenTier: (SafetyTier) -> Unit,
+    advisorReport: DeviceHealthReport = DeviceHealthReport(),
+    onOpenAdvisor: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val purgeColors = LocalPurgeColors.current
@@ -235,6 +239,64 @@ fun OverviewScreen(
                             onQueueRecommendedBloat = onQueueRecommendedBloat,
                             onOpenAdbStudio = onOpenAdbStudio
                         )
+                    }
+
+                    // Smart Health, Background Services & Workflow Advisor Entry Card
+                    item {
+                        Surface(
+                            onClick = onOpenAdvisor,
+                            shape = RoundedCornerShape(18.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .tvFocusRing(RoundedCornerShape(18.dp), MaterialTheme.colorScheme.primary)
+                                .testTag("overview_open_advisor_card")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(CircleShape)
+                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Default.HealthAndSafety,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Smart Health & Service Advisor",
+                                        style = MaterialTheme.typography.titleSmall
+                                    )
+                                    Text(
+                                        text = if (advisorReport.recommendations.isNotEmpty()) {
+                                            "${advisorReport.recommendations.size} tips • ${advisorReport.serviceSuggestions.size} service • ${advisorReport.healthDrainerSuggestions.size} drainer • ~${advisorReport.totalEstimatedRamSavingsMb} MB RAM"
+                                        } else {
+                                            "Scan background services, battery drainers & auto-playbooks"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Icon(
+                                    Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = "Open Smart Advisor",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
                     }
 
                     // Device Profile, Capabilities & Multi-Form-Factor Target Switcher

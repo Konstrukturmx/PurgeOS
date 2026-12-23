@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -105,6 +106,7 @@ fun StudioScreen(
     onLaunchShizuku: () -> Unit,
     onExportDnsBlocklist: (DnsExportFormat) -> Unit,
     onCopyRollbackScript: () -> Unit,
+    onOpenAutomationBundle: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val purgeColors = LocalPurgeColors.current
@@ -147,6 +149,46 @@ fun StudioScreen(
                         Icon(Icons.Default.FileUpload, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Import")
+                    }
+                }
+            }
+
+            // Automated Multi-Stage Workflow Bundle Card
+            item {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.AutoAwesome,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Automated Tune-Up Bundle",
+                                style = MaterialTheme.typography.titleSmall
+                            )
+                            Text(
+                                text = "One staged script for Remove, Disable, Freeze & Battery Throttle + Undo.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        FilledTonalButton(
+                            onClick = onOpenAutomationBundle,
+                            modifier = Modifier.testTag("studio_open_bundle_button")
+                        ) {
+                            Text("Build")
+                        }
                     }
                 }
             }
